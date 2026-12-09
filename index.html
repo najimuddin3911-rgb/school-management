@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>স্কুল ম্যানেজমেন্ট</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Bengali:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f4f6fb;--card:#fff;--tx:#1b2333;--mu:#667;--pr:#2457d6;--ok:#16794c;--bad:#c0392b;--bd:#dde2ee}
+@media(prefers-color-scheme:dark){:root{--bg:#10141d;--card:#1a2030;--tx:#e8ecf5;--mu:#98a2b8;--pr:#6b95ff;--ok:#4cc38a;--bad:#ff7b6b;--bd:#2c3550}}
+*{box-sizing:border-box}body{margin:0;font-family:'Noto Sans Bengali',sans-serif;background:var(--bg);color:var(--tx)}
+.wrap{max-width:980px;margin:0 auto;padding:16px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:16px;margin-bottom:14px}
+h1,h2,h3{margin:0 0 10px}h1{font-size:22px}h2{font-size:18px}
+input,select,button,textarea{font:inherit;padding:9px 11px;border-radius:8px;border:1px solid var(--bd);background:var(--bg);color:var(--tx);width:100%}
+button{width:auto;cursor:pointer;background:var(--pr);color:#fff;border:0;font-weight:600}
+button.s{background:transparent;color:var(--pr);border:1px solid var(--pr)}button.d{background:var(--bad)}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.row>*{flex:1;min-width:140px}.row>button{flex:0 0 auto}
+label{font-size:13px;color:var(--mu);display:block;margin:8px 0 3px}
+table{width:100%;border-collapse:collapse}th,td{padding:8px;border-bottom:1px solid var(--bd);text-align:left;font-size:14px}
+.scroll{overflow-x:auto}.ok{color:var(--ok);font-weight:600}.bad{color:var(--bad);font-weight:600}.mu{color:var(--mu)}
+.pw{position:relative}.pw button{position:absolute;right:4px;top:4px;padding:5px 9px;background:transparent;color:var(--tx)}
+.tabs{display:flex;gap:8px;margin-bottom:12px}.tabs button{flex:1;background:transparent;color:var(--pr);border:1px solid var(--pr)}.tabs button.on{background:var(--pr);color:#fff}
+.err{color:var(--bad);font-size:14px;margin-top:8px}
+#print{display:none}
+.inv{color:#000;background:#fff;font-size:14px;padding:24px;border:1px solid #000;margin-bottom:20px}
+.inv table th,.inv table td{border:1px solid #444;color:#000}.inv h2{text-align:center;margin:0}.inv .c{text-align:center;margin:2px 0 12px}
+.sig{display:flex;justify-content:space-between;margin-top:70px}.sig div{border-top:1px solid #000;padding-top:4px;min-width:170px;text-align:center}
+@media print{body{background:#fff}#app{display:none}#print{display:block}.inv{page-break-after:always;border:0;margin:0}}
+</style>
+</head>
+<body>
+<div class="wrap" id="app"></div>
+<div id="print"></div>
+<script type="module">
+import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {getAuth,createUserWithEmailAndPassword,signInWithEmailAndPassword,onAuthStateChanged,signOut} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import {getFirestore,collection,doc,setDoc,updateDoc,deleteDoc,onSnapshot,getDoc} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+// ====== এখানে আপনার Firebase কনফিগ বসান ======
+const firebaseConfig={apiKey:"YOUR_API_KEY",authDomain:"YOUR_PROJECT.firebaseapp.com",projectId:"YOUR_PROJECT",appId:"YOUR_APP_ID"};
+// ==============================================
+
+const app=initializeApp(firebaseConfig),auth=getAuth(app),db=getFirestore(app);
+const MN=['জানুয়ারি','ফেব্রুয়ারি','মার্চ','এপ্রিল','মে','জুন','জুলাই','আগস্ট','সেপ্টেম্বর','অক্টোবর','নভেম্বর','ডিসেম্বর'];
+const $=s=>document.querySelector(s),n=x=>Number(x||0).toLocaleString('bn-BD'),E=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const now=new Date();let user,students=[],school='',view={n:'list'},q='',tab='login',err='',year=now.getFullYear(),unsub;
+const col=()=>collection(db,'users',user.uid,'students'),sref=id=>doc(db,'users',user.uid,'students',id);
+const toEmail=v=>{v=v.trim();return v.includes('@')?v:v.replace(/\D/g,'')+'@phone.school.app'};
+const msg=c=>({'auth/email-already-in-use':'এই নম্বর/ইমেইল দিয়ে আগেই রেজিস্ট্রেশন করা আছে','auth/invalid-credential':'নম্বর/ইমেইল বা পাসওয়ার্ড ভুল','auth/weak-password':'পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে','auth/invalid-email':'সঠিক ইমেইল বা মোবাইল নম্বর দিন'}[c]||'সমস্যা হয়েছে: '+c);
+
+onAuthStateChanged(auth,async u=>{
+  user=u;unsub&&unsub();
+  if(!u){students=[];return render()}
+  const d=await getDoc(doc(db,'users',u.uid));school=d.exists()?d.data().school||'':'';
+  unsub=onSnapshot(col(),s=>{students=s.docs.map(x=>({id:x.id,...x.data()}));render()});
+  render();
+});
+
+window.eye=id=>{const i=$('#'+id);i.type=i.type=='password'?'text':'password'};
+window.setTab=t=>{tab=t;err='';render()};
+window.auth_=async()=>{
+  const id=$('#id').value,pw=$('#pw').value;err='';
+  if(!id.trim()||!pw){err='সব ঘর পূরণ করুন';return render()}
+  try{
+    if(tab=='reg'){if(pw!==$('#pw2').value){err='দুইটি পাসওয়ার্ড মেলেনি';return render()}
+      await createUserWithEmailAndPassword(auth,toEmail(id),pw)}
+    else await signInWithEmailAndPassword(auth,toEmail(id),pw);
+  }catch(e){err=msg(e.code);render()}
+};
+window.logout=()=>signOut(auth);
+window.setSchool=async()=>{const v=prompt('স্কুলের নাম লিখুন:',school);if(v!==null){school=v;await setDoc(doc(db,'users',user.uid),{school:v},{merge:true});render()}};
+
+function authView(){
+  const reg=tab=='reg';
+  return `<div class="card" style="max-width:420px;margin:40px auto"><h1>🏫 স্কুল ম্যানেজমেন্ট</h1>
+  <div class="tabs"><button class="${reg?'':'on'}" onclick="setTab('login')">লগইন</button><button class="${reg?'on':''}" onclick="setTab('reg')">রেজিস্ট্রেশন</button></div>
+  <label>মোবাইল নম্বর / জিমেইল</label><input id="id" placeholder="01XXXXXXXXX বা example@gmail.com">
+  <label>পাসওয়ার্ড</label><div class="pw"><input id="pw" type="password"><button type="button" onclick="eye('pw')">👁</button></div>
+  ${reg?`<label>পাসওয়ার্ড আবার দিন</label><div class="pw"><input id="pw2" type="password"><button type="button" onclick="eye('pw2')">👁</button></div>`:''}
+  <p class="err">${E(err)}</p><button style="width:100%" onclick="auth_()">${reg?'রেজিস্ট্রেশন করুন':'লগইন করুন'}</button></div>`;
+}
+
+const sorted=()=>[...students].sort((a,b)=>(a.cls||'').localeCompare(b.cls||'','bn')||(parseInt(a.roll)||0)-(parseInt(b.roll)||0));
+function rows(s,y){ // 12 months status
+  const cur=now.getFullYear()*12+now.getMonth();
+  return MN.map((name,m)=>{const k='m'+y+String(m+1).padStart(2,'0'),p=(s.pay||{})[k],t=y*12+m;
+    const [sy,sm]=(s.start||'').split('-').map(Number),before=sy&&t<sy*12+sm-1;
+    const st=p?'paid':before?'before':t>cur?'future':'due';
+    return {name,m,k,p,st,fee:Number(s.fee||0)}});
+}
+const stTxt={paid:'<span class="ok">পরিশোধিত</span>',due:'<span class="bad">বাকি</span>',future:'<span class="mu">আসন্ন</span>',before:'<span class="mu">—</span>'};
+
+function bulkControls(){
+  return `<div class="row"><select id="bm"><option value="y">বার্ষিক ইনভয়েস</option>${MN.map((m,i)=>`<option value="${i}" ${i==now.getMonth()?'selected':''}>${m} মাসের ইনভয়েস</option>`).join('')}</select>
+  <input id="by" type="number" value="${year}"></div>`;
+}
+window.printAll=()=>{const m=$('#bm').value,y=+$('#by').value;doPrint(sorted().map(s=>invoice(s,m,y)).join(''))};
+window.printOne=id=>{const m=$('#bm').value,y=+$('#by').value;doPrint(invoice(students.find(s=>s.id==id),m,y))};
+function doPrint(h){if(!h)return alert('কোনো স্টুডেন্ট নেই');$('#print').innerHTML=h;setTimeout(()=>window.print(),100)}
+
+function invoice(s,mode,y){
+  const all=rows(s,y),list=mode=='y'?all.filter(r=>r.st!='before'):[all[+mode]];
+  const paid=list.filter(r=>r.st=='paid').reduce((a,r)=>a+Number(r.p.amt||0),0);
+  const due=list.filter(r=>r.st=='due').reduce((a,r)=>a+r.fee,0);
+  return `<div class="inv"><h2>${E(school||'স্কুলের নাম')}</h2><div class="c">${mode=='y'?'বার্ষিক':MN[+mode]+' মাসের'} বেতন ইনভয়েস — ${n(y)}</div>
+  <table style="margin-bottom:12px"><tr><td>নাম: <b>${E(s.name)}</b></td><td>শ্রেণি: ${E(s.cls)}</td></tr>
+  <tr><td>রোল: ${E(s.roll)}</td><td>নিবন্ধন নং: ${E(s.reg)}</td></tr>
+  <tr><td>পিতা: ${E(s.father)}</td><td>মাতা: ${E(s.mother)}</td></tr>
+  <tr><td colspan="2">ঠিকানা: ${E(s.address)}</td></tr></table>
+  <table><tr><th>মাস</th><th>অবস্থা</th><th>তারিখ</th><th>টাকা</th></tr>
+  ${list.map(r=>`<tr><td>${r.name}</td><td>${r.st=='paid'?'পরিশোধিত':r.st=='due'?'বাকি':r.st=='future'?'আসন্ন':'—'}</td><td>${r.p?E(r.p.date):''}</td><td>${r.p?n(r.p.amt):r.st=='due'?n(r.fee):''}</td></tr>`).join('')}
+  <tr><th colspan="3">মোট পরিশোধিত</th><th>${n(paid)}</th></tr><tr><th colspan="3">মোট বাকি</th><th>${n(due)}</th></tr></table>
+  <div class="sig"><div>অভিভাবকের স্বাক্ষর</div><div>শিক্ষকের স্বাক্ষর ও সীল</div></div>
+  <p class="mu" style="font-size:12px">ইনভয়েস তারিখ: ${now.toLocaleDateString('bn-BD')}</p></div>`;
+}
+
+function listView(){
+  const t=q.trim().toLowerCase(),L=sorted().filter(s=>!t||[s.roll,s.reg,s.name].some(v=>String(v||'').toLowerCase().includes(t)));
+  return `<div class="card"><div class="row"><h1 style="flex:1">🏫 ${E(school||'স্কুলের নাম দিন')}</h1><button class="s" onclick="setSchool()">স্কুলের নাম</button><button class="s" onclick="logout()">লগআউট</button></div></div>
+  <div class="card"><div class="row"><input id="q" placeholder="রোল / নাম / নিবন্ধন নং দিয়ে খুঁজুন" value="${E(q)}" oninput="q=this.value;render(true)"><button onclick="go('form')">+ নতুন স্টুডেন্ট</button></div></div>
+  <div class="card"><h2>সব ইনভয়েস একসাথে (PDF / প্রিন্ট)</h2>${bulkControls()}<br><button onclick="printAll()">🖨 সবার ইনভয়েস প্রিন্ট / PDF</button>
+  <p class="mu" style="font-size:13px">প্রিন্ট ডায়ালগে "Save as PDF" বেছে নিলে PDF ডাউনলোড হবে।</p></div>
+  <div class="card scroll"><table><tr><th>শ্রেণি</th><th>রোল</th><th>নাম</th><th>নিবন্ধন</th><th>মাসিক বেতন</th><th></th></tr>
+  ${L.map(s=>`<tr><td>${E(s.cls)}</td><td>${E(s.roll)}</td><td>${E(s.name)}</td><td>${E(s.reg)}</td><td>${n(s.fee)}</td><td><button class="s" onclick="go('detail','${s.id}')">দেখুন</button></td></tr>`).join('')||'<tr><td colspan="6" class="mu">কোনো স্টুডেন্ট পাওয়া যায়নি</td></tr>'}</table></div>`;
+}
+
+window.go=(v,id)=>{view={n:v,id};render()};
+function formView(){
+  const s=students.find(x=>x.id==view.id)||{};
+  const f=(k,l,t='text')=>`<div><label>${l}</label><input id="f_${k}" type="${t}" value="${E(s[k])}"></div>`;
+  return `<div class="card"><h2>${s.id?'তথ্য সম্পাদনা':'নতুন স্টুডেন্ট'}</h2><div class="row">${f('name','নাম')}${f('cls','শ্রেণি')}${f('roll','রোল নম্বর')}${f('reg','নিবন্ধন নং')}</div>
+  <div class="row">${f('father','পিতার নাম')}${f('mother','মাতার নাম')}</div><div class="row">${f('address','ঠিকানা')}${f('fee','মাসিক বেতন (টাকা)','number')}${f('start','ভর্তির মাস','month')}</div><br>
+  <div class="row"><button onclick="saveS('${s.id||''}')">সংরক্ষণ</button><button class="s" onclick="go('${s.id?'detail':'list'}','${s.id||''}')">বাতিল</button>${s.id?`<button class="d" onclick="delS('${s.id}')">মুছুন</button>`:''}</div></div>`;
+}
+window.saveS=async id=>{
+  const d={};['name','cls','roll','reg','father','mother','address','fee','start'].forEach(k=>d[k]=$('#f_'+k).value.trim());
+  if(!d.name)return alert('নাম দিন');
+  const r=id?sref(id):doc(col());await setDoc(r,d,{merge:true});go(id?'detail':'list',id||undefined);if(!id)view={n:'list'};render();
+};
+window.delS=async id=>{if(confirm('এই স্টুডেন্টের সব তথ্য মুছে যাবে। নিশ্চিত?')){await deleteDoc(sref(id));go('list')}};
+
+function detailView(){
+  const s=students.find(x=>x.id==view.id);if(!s)return listView();
+  const R=rows(s,year),paid=R.filter(r=>r.st=='paid').reduce((a,r)=>a+Number(r.p.amt||0),0),due=R.filter(r=>r.st=='due');
+  return `<div class="card"><div class="row"><button class="s" onclick="go('list')">← ফিরে যান</button><button class="s" onclick="go('form','${s.id}')">সম্পাদনা</button></div>
+  <h2 style="margin-top:12px">${E(s.name)}</h2><p>শ্রেণি: ${E(s.cls)} | রোল: ${E(s.roll)} | নিবন্ধন: ${E(s.reg)}<br>পিতা: ${E(s.father)} | মাতা: ${E(s.mother)}<br>ঠিকানা: ${E(s.address)}<br>মাসিক বেতন: ${n(s.fee)} টাকা | ভর্তি: ${E(s.start)}</p></div>
+  <div class="card"><div class="row"><h2 style="flex:1">${n(year)} সালের বেতন</h2><input type="number" value="${year}" onchange="year=+this.value;render()" style="max-width:110px"></div>
+  <p>পরিশোধিত: <b class="ok">${n(paid)}</b> টাকা | বাকি: <b class="bad">${due.length}</b> মাস (${n(due.length*(+s.fee||0))} টাকা)</p>
+  <div class="scroll"><table><tr><th>মাস</th><th>অবস্থা</th><th>তারিখ</th><th>টাকা</th><th></th></tr>
+  ${R.map(r=>`<tr><td>${r.name}</td><td>${stTxt[r.st]}</td><td>${r.p?E(r.p.date):''}</td><td>${r.p?n(r.p.amt):''}</td><td>${r.p?`<button class="s" onclick="unpay('${s.id}','${r.k}')">বাতিল</button>`:r.st!='before'?`<button class="s" onclick="fillPay(${r.m})">জমা</button>`:''}</td></tr>`).join('')}</table></div></div>
+  <div class="card" id="payf"><h2>বেতন পরিশোধ যুক্ত করুন (নতুন / পুরাতন)</h2><div class="row">
+  <div><label>মাস</label><select id="pm">${MN.map((m,i)=>`<option value="${i}">${m}</option>`).join('')}</select></div>
+  <div><label>সাল</label><input id="py" type="number" value="${year}"></div>
+  <div><label>টাকা</label><input id="pa" type="number" value="${s.fee||''}"></div>
+  <div><label>তারিখ</label><input id="pd" type="date" value="${now.toISOString().slice(0,10)}"></div></div><br><button onclick="addPay('${s.id}')">যুক্ত করুন</button></div>
+  <div class="card"><h2>ইনভয়েস (PDF / প্রিন্ট)</h2>${bulkControls()}<br><button onclick="printOne('${s.id}')">🖨 এই স্টুডেন্টের ইনভয়েস প্রিন্ট / PDF</button></div>`;
+}
+window.fillPay=m=>{$('#pm').value=m;$('#py').value=year;$('#payf').scrollIntoView({behavior:'smooth'})};
+window.addPay=async id=>{
+  const s=students.find(x=>x.id==id),k='m'+$('#py').value+String(+$('#pm').value+1).padStart(2,'0'),a=+$('#pa').value;
+  if(!a)return alert('টাকার পরিমাণ দিন');
+  await updateDoc(sref(id),{pay:{...(s.pay||{}),[k]:{amt:a,date:$('#pd').value}}});
+};
+window.unpay=async(id,k)=>{if(!confirm('এই মাসের পরিশোধ বাতিল করবেন?'))return;const p={...(students.find(x=>x.id==id).pay||{})};delete p[k];await updateDoc(sref(id),{pay:p})};
+
+window.render=keep=>{
+  const a=$('#app');
+  if(!user){a.innerHTML=authView();return}
+  if(keep){const pos=$('#q')?.selectionStart;a.innerHTML=listView();const i=$('#q');i.focus();i.setSelectionRange(pos,pos);return}
+  a.innerHTML=view.n=='form'?formView():view.n=='detail'?detailView():listView();
+};
+Object.defineProperty(window,'q',{get:()=>q,set:v=>q=v});Object.defineProperty(window,'year',{get:()=>year,set:v=>year=v});
+render();
+</script>
+</body>
+</html>
