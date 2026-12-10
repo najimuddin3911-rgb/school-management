@@ -115,14 +115,18 @@ function invoice(s,mode,y){
   <p class="mu" style="font-size:12px">ইনভয়েস তারিখ: ${now.toLocaleDateString('bn-BD')}</p></div>`;
 }
 
+const norm=v=>String(v??'').toLowerCase().replace(/[০-৯]/g,d=>'০১২৩৪৫৬৭৮৯'.indexOf(d)).replace(/\s+/g,' ').trim();
+const found=()=>{const t=norm(q);return sorted().filter(s=>!t||[s.roll,s.reg,s.name,s.father,s.mother].some(v=>norm(v).includes(t)))};
+const tbody=L=>L.map(s=>`<tr><td>${E(s.cls)}</td><td>${E(s.roll)}</td><td>${E(s.name)}</td><td>${E(s.reg)}</td><td>${n(s.fee)}</td><td><button class="s" onclick="go('detail','${s.id}')">দেখুন</button></td></tr>`).join('')||'<tr><td colspan="6" class="mu">কোনো স্টুডেন্ট পাওয়া যায়নি</td></tr>';
+window.doSearch=()=>{q=document.querySelector('#q').value;const L=found();document.querySelector('#tb').innerHTML=tbody(L);document.querySelector('#cnt').textContent=q.trim()?('পাওয়া গেছে: '+n(L.length)+' জন'):('মোট স্টুডেন্ট: '+n(students.length)+' জন')};
+window.clearSearch=()=>{document.querySelector('#q').value='';doSearch()};
 function listView(){
-  const t=q.trim().toLowerCase(),L=sorted().filter(s=>!t||[s.roll,s.reg,s.name].some(v=>String(v||'').toLowerCase().includes(t)));
+  const L=found();
   return `<div class="card"><div class="row"><h1 style="flex:1">🏫 ${E(school||'স্কুলের নাম দিন')}</h1><button class="s" onclick="setSchool()">স্কুলের নাম</button><button class="s" onclick="logout()">লগআউট</button></div></div>
-  <div class="card"><div class="row"><input id="q" autocomplete="off" placeholder="রোল / নাম / নিবন্ধন নং লিখে খুঁজুন" value="${E(q)}" oninput="q=this.value;render(true)" onkeydown="if(event.key=='Enter')render()"><button onclick="q=document.querySelector('#q').value;render()">🔍 খুঁজুন</button><button class="s" onclick="q='';render()">সব দেখুন</button><button onclick="go('form')">+ নতুন স্টুডেন্ট</button></div></div>
+  <div class="card"><div class="row"><input id="q" autocomplete="off" placeholder="রোল / নাম / নিবন্ধন নং লিখে খুঁজুন" value="${E(q)}" oninput="doSearch()" onkeydown="if(event.key=='Enter')doSearch()"><button onclick="doSearch()">🔍 খুঁজুন</button><button class="s" onclick="clearSearch()">সব দেখুন</button><button onclick="go('form')">+ নতুন স্টুডেন্ট</button></div></div>
   <div class="card"><h2>সব ইনভয়েস একসাথে (PDF / প্রিন্ট)</h2>${bulkControls()}<br><button onclick="printAll()">🖨 সবার ইনভয়েস প্রিন্ট / PDF</button>
   <p class="mu" style="font-size:13px">প্রিন্ট ডায়ালগে "Save as PDF" বেছে নিলে PDF ডাউনলোড হবে।</p></div>
-  <div class="card scroll"><table><tr><th>শ্রেণি</th><th>রোল</th><th>নাম</th><th>নিবন্ধন</th><th>মাসিক বেতন</th><th></th></tr>
-  ${L.map(s=>`<tr><td>${E(s.cls)}</td><td>${E(s.roll)}</td><td>${E(s.name)}</td><td>${E(s.reg)}</td><td>${n(s.fee)}</td><td><button class="s" onclick="go('detail','${s.id}')">দেখুন</button></td></tr>`).join('')||'<tr><td colspan="6" class="mu">কোনো স্টুডেন্ট পাওয়া যায়নি</td></tr>'}</table></div>`;
+  <div class="card scroll"><p class="mu" id="cnt">${q.trim()?'পাওয়া গেছে: '+n(L.length)+' জন':'মোট স্টুডেন্ট: '+n(students.length)+' জন'}</p><table><tr><th>শ্রেণি</th><th>রোল</th><th>নাম</th><th>নিবন্ধন</th><th>মাসিক বেতন</th><th></th></tr><tbody id="tb">${tbody(L)}</tbody></table></div>`;
 }
 
 window.go=(v,id)=>{view={n:v,id};render()};
