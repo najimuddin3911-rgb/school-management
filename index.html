@@ -136,7 +136,10 @@ function formView(){
 window.saveS=async id=>{
   const d={};['name','cls','roll','reg','father','mother','address','fee','start'].forEach(k=>d[k]=$('#f_'+k).value.trim());
   if(!d.name)return alert('নাম দিন');
-  const r=id?sref(id):doc(col());await setDoc(r,d,{merge:true});go(id?'detail':'list',id||undefined);if(!id)view={n:'list'};render();
+  try{const r=id?sref(id):doc(col());
+  await Promise.race([setDoc(r,d,{merge:true}),new Promise((_,j)=>setTimeout(()=>j({code:'timeout'}),8000))]);
+  view=id?{n:'detail',id}:{n:'list'};render();
+  }catch(e){alert('সংরক্ষণ হয়নি: '+(e.code||e.message)+'\n(permission-denied হলে Firestore Rules/ডাটাবেস চেক করুন)')}
 };
 window.delS=async id=>{if(confirm('এই স্টুডেন্টের সব তথ্য মুছে যাবে। নিশ্চিত?')){await deleteDoc(sref(id));go('list')}};
 
