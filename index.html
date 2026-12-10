@@ -118,7 +118,7 @@ function invoice(s,mode,y){
 function listView(){
   const t=q.trim().toLowerCase(),L=sorted().filter(s=>!t||[s.roll,s.reg,s.name].some(v=>String(v||'').toLowerCase().includes(t)));
   return `<div class="card"><div class="row"><h1 style="flex:1">🏫 ${E(school||'স্কুলের নাম দিন')}</h1><button class="s" onclick="setSchool()">স্কুলের নাম</button><button class="s" onclick="logout()">লগআউট</button></div></div>
-  <div class="card"><div class="row"><input id="q" placeholder="রোল / নাম / নিবন্ধন নং দিয়ে খুঁজুন" value="${E(q)}" oninput="q=this.value;render(true)"><button onclick="go('form')">+ নতুন স্টুডেন্ট</button></div></div>
+  <div class="card"><div class="row"><input id="q" autocomplete="off" placeholder="রোল / নাম / নিবন্ধন নং লিখে খুঁজুন" value="${E(q)}" oninput="q=this.value;render(true)" onkeydown="if(event.key=='Enter')render()"><button onclick="q=document.querySelector('#q').value;render()">🔍 খুঁজুন</button><button class="s" onclick="q='';render()">সব দেখুন</button><button onclick="go('form')">+ নতুন স্টুডেন্ট</button></div></div>
   <div class="card"><h2>সব ইনভয়েস একসাথে (PDF / প্রিন্ট)</h2>${bulkControls()}<br><button onclick="printAll()">🖨 সবার ইনভয়েস প্রিন্ট / PDF</button>
   <p class="mu" style="font-size:13px">প্রিন্ট ডায়ালগে "Save as PDF" বেছে নিলে PDF ডাউনলোড হবে।</p></div>
   <div class="card scroll"><table><tr><th>শ্রেণি</th><th>রোল</th><th>নাম</th><th>নিবন্ধন</th><th>মাসিক বেতন</th><th></th></tr>
@@ -128,9 +128,9 @@ function listView(){
 window.go=(v,id)=>{view={n:v,id};render()};
 function formView(){
   const s=students.find(x=>x.id==view.id)||{};
-  const f=(k,l,t='text')=>`<div><label>${l}</label><input id="f_${k}" type="${t}" value="${E(s[k])}"></div>`;
-  return `<div class="card"><h2>${s.id?'তথ্য সম্পাদনা':'নতুন স্টুডেন্ট'}</h2><div class="row">${f('name','নাম')}${f('cls','শ্রেণি')}${f('roll','রোল নম্বর')}${f('reg','নিবন্ধন নং')}</div>
-  <div class="row">${f('father','পিতার নাম')}${f('mother','মাতার নাম')}</div><div class="row">${f('address','ঠিকানা')}${f('fee','মাসিক বেতন (টাকা)','number')}${f('start','ভর্তির মাস','month')}</div><br>
+  const f=(k,l,ph,t='text')=>{let v=s[k]??'';if(k=='start'&&String(v).length==7)v+='-01';return `<div><label>${l}</label><input id="f_${k}" type="${t}" placeholder="${ph}" autocomplete="off" value="${E(v)}"></div>`};
+  return `<div class="card"><h2>${s.id?'তথ্য সম্পাদনা':'নতুন স্টুডেন্ট'}</h2><div class="row">${f('name','নাম','স্টুডেন্টের পূর্ণ নাম লিখুন')}${f('cls','শ্রেণি','যেমন: ৯ম বা Class 9')}${f('roll','রোল নম্বর','যেমন: 15')}${f('reg','নিবন্ধন নং','যেমন: 202703')}</div>
+  <div class="row">${f('father','পিতার নাম','পিতার পূর্ণ নাম লিখুন')}${f('mother','মাতার নাম','মাতার পূর্ণ নাম লিখুন')}</div><div class="row">${f('address','ঠিকানা','গ্রাম/মহল্লা, উপজেলা, জেলা')}${f('fee','মাসিক বেতন (টাকা)','যেমন: 500','number')}${f('start','ভর্তির তারিখ (দিন/মাস/বছর)','দিন/মাস/বছর','date')}</div><br>
   <div class="row"><button onclick="saveS('${s.id||''}')">সংরক্ষণ</button><button class="s" onclick="go('${s.id?'detail':'list'}','${s.id||''}')">বাতিল</button>${s.id?`<button class="d" onclick="delS('${s.id}')">মুছুন</button>`:''}</div></div>`;
 }
 window.saveS=async id=>{
@@ -156,7 +156,7 @@ function detailView(){
   <div><label>মাস</label><select id="pm">${MN.map((m,i)=>`<option value="${i}">${m}</option>`).join('')}</select></div>
   <div><label>সাল</label><input id="py" type="number" value="${year}"></div>
   <div><label>টাকা</label><input id="pa" type="number" value="${s.fee||''}"></div>
-  <div><label>তারিখ</label><input id="pd" type="date" value="${now.toISOString().slice(0,10)}"></div></div><br><button onclick="addPay('${s.id}')">যুক্ত করুন</button></div>
+  <div><label>তারিখ (দিন/মাস/বছর)</label><input id="pd" type="date" value="${now.toISOString().slice(0,10)}"></div></div><br><button onclick="addPay('${s.id}')">যুক্ত করুন</button></div>
   <div class="card"><h2>ইনভয়েস (PDF / প্রিন্ট)</h2>${bulkControls()}<br><button onclick="printOne('${s.id}')">🖨 এই স্টুডেন্টের ইনভয়েস প্রিন্ট / PDF</button></div>`;
 }
 window.fillPay=m=>{$('#pm').value=m;$('#py').value=year;$('#payf').scrollIntoView({behavior:'smooth'})};
